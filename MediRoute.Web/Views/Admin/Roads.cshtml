@@ -1,0 +1,107 @@
+@model IReadOnlyList<RoadRow>
+@{
+    ViewData["Title"] = "Road blocking";
+}
+<h1>Road blocking</h1>
+<p class="lead">Click a road on the map, then choose Open, Blocked or Congested (costs 3 times as much). The change applies to both directions at once, is saved, and vehicles whose route uses that road are re-routed from where they are.</p>
+
+<div class="legend">
+    <span><span class="swatch blocked"></span>Blocked road</span>
+    <span><span class="swatch congested"></span>Congested road (x3)</span>
+</div>
+
+<partial name="_Map" />
+
+<section id="roadPanel" class="first-aid" aria-live="polite">
+    <h2>Selected road</h2>
+    <p id="roadInfo">Click a road on the map.</p>
+    <div class="row">
+        <button type="button" class="btn" data-state="Open" disabled>Open</button>
+        <button type="button" class="btn danger" data-state="Blocked" disabled>Block</button>
+        <button type="button" class="btn" data-state="Congested" disabled>Congested</button>
+    </div>
+    <p id="roadResult" class="status" role="status"></p>
+</section>
+
+<h2>Roads that are not open</h2>
+<div class="table-wrap">
+    <table>
+        <thead><tr><th>Road</th><th>Status</th><th></th></tr></thead>
+        <tbody id="roadRows"></tbody>
+    </table>
+</div>
+<p id="roadEmpty" class="hint" hidden>Every road is open.</p>
+
+<script>
+(async () => {
+    const map = await new MediRouteMap('map', { showPois: false }).init();
+    await map.showRoads(true);
+    const toggle = document.getElementById('toggleRoads');
+    if (toggle) toggle.parentElement.hidden = true;
+
+    const info = document.getElementById('roadInfo');
+    const result = document.getElementById('roadResult');
+    const rows = document.getElementById('roadRows');
+    const empty = document.getElementById('roadEmpty');
+    const stateButtons = document.querySelectorAll('[data-state]');
+    let selected = null;
+
+    const label = r => (r.name || r.edgeName || 'Unnamed road') + ' (road #' + (r.edgeId ?? r.id) + ')';
+
+    async function post(edgeId, status) {
+        const res = await fetch('/api/map/edges/' + edgeId + '/state', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status })
+        });
+        if (!res.ok) {
+            let message = 'The change could not be saved.';
+            try { message = (await res.json()).error || message; } catch (e) { /* keep default */ }
+            throw new Error(message);
+        }
+        return res.json();
+    }
+
+    async function refresh() {
+        await map.reloadRoads();
+        const list = await (await fetch('/api/map/edges/non-open')).json();
+        rows.innerHTML = '';
+        empty.hidden = list.length > 0;
+        list.forEach(r => {
+            const tr = document.createElement('tr');
+            const name = document.createElement('td'); name.textContent = label(r);
+            const status = document.createElement('td'); status.textContent = r.status;
+            const action = document.createElement('td');
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Open this road';
+            btn.addEventListener('click', () => change(r.edgeId, 'Open'));
+            action.appendChild(btn);
+            tr.append(name, status, action);
+            rows.appendChild(tr);
+        });
+    }
+
+    async function change(edgeId, status) {
+        stateButtons.forEach(b => b.disabled = true);
+        result.textContent = 'Saving...';
+        try {
+            const r = await post(edgeId, status);
+            result.textContent = 'Road #' + edgeId + ' is now ' + r.status + '.'
+                + (r.routesRerouted ? ' ' + r.routesRerouted + ' vehicle(s) re-routed.' : '')
+                + (r.routesWithoutAlternative ? ' ' + r.routesWithoutAlternative + ' vehicle(s) have no alternative road: tell the dispatcher.' : '');
+            if (selected && selected.id === edgeId) selected.status = r.status;
+            await refresh();
+        } catch (e) {
+            result.textContent = e.message;
+        } finally {
+            stateButtons.forEach(b => b.disabled = !selected);
+        }
+    }
+
+    map.enableRoadPicking(props => {
+        selected = props;
+        info.textContent = label({ name: props.name, id: props.id }) + ' - currently ' + props.status + '.';
+        stateButtons.forEach(b => b.disabled = false);
+    });
+    stateButtons.forEach(b => b.addEventListener('click', () => selected && change(selected.id, b.dataset.state)));
+    await refresh();
+})();
+</script>

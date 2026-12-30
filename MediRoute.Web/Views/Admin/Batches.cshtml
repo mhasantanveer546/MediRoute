@@ -1,0 +1,55 @@
+@model BatchesViewModel
+@{
+    ViewData["Title"] = "Stock batches";
+    var tomorrow = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd");
+}
+<h1>Stock batches</h1>
+
+<div class="panel">
+    <h2 style="margin-top:0">Add a batch</h2>
+    <form method="post" asp-action="AddBatch" data-once>
+        <div asp-validation-summary="ModelOnly" class="form-error"></div>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Form.MedicineId">Medicine</label>
+                <select asp-for="Form.MedicineId">
+                    <option value="0">Choose a medicine...</option>
+                    @foreach (var m in Model.Medicines) { <option value="@m.MedicineId">@m.Name</option> }
+                </select>
+                <span asp-validation-for="Form.MedicineId" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.BatchNo">Batch number</label>
+                <input asp-for="Form.BatchNo" maxlength="32" placeholder="e.g. B12-A" />
+                <span asp-validation-for="Form.BatchNo" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Expiry">Expiry date</label>
+                <input asp-for="Form.Expiry" type="date" min="@tomorrow" />
+                <span asp-validation-for="Form.Expiry" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Quantity">Quantity</label>
+                <input asp-for="Form.Quantity" type="number" min="1" max="100000" inputmode="numeric" data-digits />
+                <span asp-validation-for="Form.Quantity" class="field-error"></span>
+            </div>
+        </div>
+        <p><button type="submit" class="btn btn-primary">Add batch</button></p>
+    </form>
+</div>
+
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Batch</th><th>Medicine</th><th>Expiry</th><th>Quantity</th><th>Note</th></tr></thead>
+    <tbody>
+    @foreach (var b in Model.Batches)
+    {
+        <tr>
+            <td>@b.BatchNo</td><td>@b.MedicineName</td><td>@b.Expiry.ToString("yyyy-MM-dd")</td><td>@b.Quantity</td>
+            <td>@(b.Expired ? "Expired (never allocated)" : b.NearExpiry ? "Expires within 30 days" : "")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+@section Scripts { <partial name="_ValidationScripts" /> }

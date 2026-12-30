@@ -1,0 +1,99 @@
+@model HomeViewModel
+@{
+    ViewData["Title"] = "Emergency response and medicine delivery";
+}
+
+<section class="hero">
+    <div>
+        <span class="eyebrow">Emergency response &middot; Medicine delivery</span>
+        <h1>Help and medicine, routed in minutes.</h1>
+        <p class="lead">MediRoute is a routing platform that sends the nearest available ambulance to an emergency, finds a hospital with free beds, and delivers medicine with smarter routes and safer stock handling.</p>
+
+        <div class="hero-actions">
+            <a class="btn btn-emergency btn-lg" href="/Emergency">Report an emergency</a>
+            @if (User.IsInRole("Customer")) { <a class="btn btn-primary btn-lg" href="/Customer">Order medicine</a> }
+            else if (User.IsInRole("Rider")) { <a class="btn btn-primary btn-lg" href="/Rider">My deliveries</a> }
+            else if (User.IsInRole("Dispatcher")) { <a class="btn btn-primary btn-lg" href="/Dispatcher">Dispatcher console</a> }
+            else if (User.IsInRole("Admin")) { <a class="btn btn-primary btn-lg" href="/Admin">Admin dashboard</a> }
+            else
+            {
+                <a class="btn btn-primary btn-lg" href="/Account/Register">Create an account</a>
+                <a class="btn btn-outline btn-lg" href="/Account/Login">Log in</a>
+            }
+        </div>
+        <p class="hero-note">In a life-threatening emergency, call your local emergency number first (1122 in Punjab). MediRoute is an academic prototype.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 320" role="img">
+            <rect x="8" y="8" width="404" height="304" rx="22" fill="var(--surface)" stroke="var(--border)" stroke-width="2" />
+            <path d="M40 250 C120 250 110 150 190 150 S270 230 330 120 S370 70 384 60" fill="none" stroke="var(--primary)" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 14" />
+            <path d="M40 250 C120 250 110 150 190 150" fill="none" stroke="var(--primary)" stroke-width="6" stroke-linecap="round" />
+            <circle cx="40" cy="250" r="13" fill="#047857" stroke="#fff" stroke-width="3" />
+            <rect x="170" y="130" width="40" height="40" rx="9" fill="#b91c1c" stroke="#fff" stroke-width="3" />
+            <path d="M190 138v24M178 150h24" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+            <circle cx="384" cy="60" r="13" fill="#d97706" stroke="#fff" stroke-width="3" />
+            <rect x="290" y="190" width="30" height="30" rx="7" fill="#1d4ed8" stroke="#fff" stroke-width="3" />
+            <path d="M60 60h90M60 82h60" stroke="var(--border)" stroke-width="8" stroke-linecap="round" />
+        </svg>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <h2>Report an emergency in three steps</h2>
+        <p class="lead">No account is needed. The whole report takes a few seconds, even on a phone.</p>
+    </div>
+    <div class="grid">
+        <div class="tile"><div class="step-num">1</div><h3>Tap your location</h3><p>Touch the map where help is needed. MediRoute snaps it to the nearest road.</p></div>
+        <div class="tile"><div class="step-num">2</div><h3>Choose what is happening</h3><p>One tap on a preset sends the report. There are no long forms to fill in.</p></div>
+        <div class="tile"><div class="step-num">3</div><h3>See help on the way</h3><p>You see the assigned ambulance, its route and ETA. A false alarm can be cancelled within 15 seconds.</p></div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <h2>What MediRoute does</h2>
+        <p class="lead">One routing engine serves both the emergency side and the pharmacy side.</p>
+    </div>
+    <div class="grid">
+        <div class="tile"><div class="icon red">&#9888;</div><h3>Nearest ambulance</h3><p>Every report is matched to the closest available unit by road distance, not by straight line.</p></div>
+        <div class="tile"><div class="icon red">&#10010;</div><h3>The right hospital</h3><p>After pickup, the patient is routed to the nearest hospital that still has free beds.</p></div>
+        <div class="tile"><div class="icon">&#9992;</div><h3>Medicine delivery</h3><p>Urgent orders are served first and riders get their stops on a map with a route and ETA.</p></div>
+        <div class="tile"><div class="icon">&#9878;</div><h3>Safe stock handling</h3><p>The earliest-expiring batch is used first, expired stock is never sold, and a batch recall finds every affected customer.</p></div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="stats" aria-label="Coverage">
+        <div class="stat"><div class="n">@Model.Hospitals</div><div class="l">hospitals mapped</div></div>
+        <div class="stat"><div class="n">@Model.Pharmacies</div><div class="l">pharmacies mapped</div></div>
+        <div class="stat"><div class="n">@Model.Junctions.ToString("N0")</div><div class="l">road junctions</div></div>
+        <div class="stat"><div class="n">@Model.RoadSegments.ToString("N0")</div><div class="l">road segments</div></div>
+        <div class="stat"><div class="n">@Model.AreaKm2</div><div class="l">km&sup2; covered</div></div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <h2>Built for everyone involved</h2>
+    </div>
+    <div class="grid">
+        <div class="tile"><h3>Citizens and customers</h3><p>Report emergencies without logging in. Create a free account to order medicine and follow your orders.</p></div>
+        <div class="tile"><h3>Riders</h3><p>See your assigned stops, follow the route on the map and mark each delivery done or failed.</p></div>
+        <div class="tile"><h3>Dispatchers</h3><p>A live incident queue sorted by severity, one click to assign units and move incidents forward.</p></div>
+        <div class="tile"><h3>Pharmacy admins</h3><p>Manage the catalog and stock batches, track expiry dates and trace any batch to its customers.</p></div>
+    </div>
+</section>
+
+<section class="cta-band">
+    <div>
+        <h2>Ready to try it?</h2>
+        <p>Create a customer account to order medicine, or report an emergency right away.</p>
+    </div>
+    <div class="hero-actions" style="margin:0">
+        <a class="btn btn-emergency btn-lg" href="/Emergency">Report an emergency</a>
+        @if (User.Identity?.IsAuthenticated != true) { <a class="btn btn-lg" href="/Account/Register">Create an account</a> }
+    </div>
+</section>
+
+<p class="disclaimer">MediRoute is an academic prototype built for a university project. It is not a replacement for official emergency services.</p>

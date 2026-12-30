@@ -1,0 +1,18 @@
+@model int
+@{
+    ViewData["Title"] = "Error " + Model;
+    var (title, text) = Model switch
+    {
+        404 => ("Page not found", "The page you are looking for does not exist or was moved."),
+        403 => ("Access denied", "Your account does not have permission to open this page."),
+        401 => ("Please log in", "You need to log in to open this page."),
+        429 => ("Too many requests", "You are doing that too quickly. Please wait a minute and try again."),
+        _ => ("Something went wrong", "The request could not be completed. Please try again.")
+    };
+}
+<div class="center-page">
+    <div class="code">@Model</div>
+    <h1>@title</h1>
+    <p class="lead">@text</p>
+    <p><a class="btn btn-primary" href="/">Back to the home page</a></p>
+</div>

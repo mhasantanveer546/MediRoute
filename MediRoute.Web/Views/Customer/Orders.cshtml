@@ -1,0 +1,72 @@
+@model IReadOnlyList<OrderView>
+@{
+    ViewData["Title"] = "My orders";
+}
+<h1>My orders</h1>
+<p class="lead">This page refreshes by itself every 10 seconds.</p>
+
+@if (Model.Count == 0)
+{
+    <p>You have no orders yet. <a href="/Customer">Order medicine</a></p>
+}
+else
+{
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>#</th><th>Placed</th><th>Items</th><th>Priority</th><th>Status</th><th>Rider</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var o in Model)
+        {
+            <tr>
+                <td>@o.Id</td>
+                <td>@o.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                <td>@o.Items</td>
+                <td><span class="badge @(o.Priority == OrderPriority.Urgent ? "urgent" : "")">@o.Priority</span></td>
+                <td>@(o.Status + (o.FailureReason is null ? "" : " (" + o.FailureReason + ")"))</td>
+                <td>@(o.RiderName ?? "-")</td>
+                <td>
+                    @if (o.Status is OrderStatus.Placed or OrderStatus.Assigned)
+                    {
+                        <form method="post" asp-action="Cancel" asp-route-id="@o.Id" class="inline">
+                            <button type="submit" class="btn danger">Cancel</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+}
+
+@{ var tracked = Model.FirstOrDefault(o => o.Status == OrderStatus.OutForDelivery); }
+@if (tracked is not null)
+{
+    <h2>Track order #@tracked.Id</h2>
+    <p id="trackText" class="status" role="status">Looking for your rider...</p>
+    <partial name="_Map" />
+    <script>
+    (async () => {
+        const map = await new MediRouteMap('map').init();
+        map.setMarker('dest', @tracked.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture), @tracked.Lon.ToString(System.Globalization.CultureInfo.InvariantCulture), '', 'pin-sel', 'Your delivery point');
+        const text = document.getElementById('trackText');
+        let first = true;
+        map.trackVehicles('/api/tracking/orders/@tracked.Id', {
+            extract: t => t.feed,
+            onFeed: t => {
+                if (t.status !== 'OutForDelivery') { location.reload(); return; }   // delivered, failed...: show the new status
+                const v = (t.feed.vehicles || [])[0];
+                if (first && v) { map.fitTo([[v.lon, v.lat], [@tracked.Lon.ToString(System.Globalization.CultureInfo.InvariantCulture), @tracked.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)]]); first = false; }
+                const speed = t.feed.simulationSpeed || 1;
+                text.textContent = t.etaToStopSeconds != null
+                    ? t.message + ' About ' + Math.max(1, Math.round(t.etaToStopSeconds / 60 / speed)) + ' min away.'
+                    : t.message;
+            }
+        });
+    })();
+    </script>
+}
+else
+{
+    <script>setTimeout(() => location.reload(), 10000);</script>
+}

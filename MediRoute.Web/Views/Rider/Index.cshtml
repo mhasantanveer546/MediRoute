@@ -1,0 +1,96 @@
+@model RiderPlan?
+@{
+    ViewData["Title"] = "Rider";
+}
+<h1>Rider</h1>
+
+@if (Model is null)
+{
+    <p>No rider profile is linked to this account.</p>
+}
+else
+{
+    <p class="status">Status: @Model.Status</p>
+
+    <div class="row">
+        @if (Model.Status != RiderStatus.Busy)
+        {
+            <form method="post" asp-action="SetStatus" class="inline">
+                <input type="hidden" name="status" value="@(Model.Status == RiderStatus.Available ? "Offline" : "Available")" />
+                <button type="submit" class="btn">Go @(Model.Status == RiderStatus.Available ? "offline" : "available")</button>
+            </form>
+        }
+        @if (Model.CanStart)
+        {
+            <form method="post" asp-action="Start" class="inline">
+                <button type="submit" class="btn primary">Start trip</button>
+            </form>
+        }
+    </div>
+
+    @if (Model.Stops.Count == 0)
+    {
+        <p>No deliveries assigned. The dispatcher assigns waiting orders to available riders.</p>
+    }
+    else
+    {
+        <p class="lead">Route: @((Model.DistanceMeters / 1000).ToString("0.0")) km, about @Math.Round(Model.EtaSeconds / 60) min. Stops are in the shortest order the planner found (nearest neighbour, improved by 2-opt, exact for small batches).</p>
+        <p id="liveEta" class="status" role="status" hidden></p>
+        <div class="table-wrap">
+        <table>
+            <thead><tr><th>Stop</th><th>Order</th><th>Priority</th><th>Status</th><th>Outcome</th></tr></thead>
+            <tbody>
+            @foreach (var s in Model.Stops)
+            {
+                <tr>
+                    <td>@s.Sequence</td>
+                    <td>#@s.OrderId</td>
+                    <td><span class="badge @(s.Priority == "Urgent" ? "urgent" : "")">@s.Priority</span></td>
+                    <td>@s.Status</td>
+                    <td>
+                        @if (s.Status == "OutForDelivery")
+                        {
+                            <form method="post" asp-action="Mark" class="inline" data-once>
+                                <input type="hidden" name="orderId" value="@s.OrderId" />
+                                <select name="reason" aria-label="Reason if the delivery failed" style="width:auto">
+                                    <option value="">Reason if failed...</option>
+                                    @foreach (var reason in Rules.FailureReasons) { <option value="@reason">@reason</option> }
+                                </select>
+                                <button type="submit" name="delivered" value="true" class="btn btn-primary">Delivered</button>
+                                <button type="submit" name="delivered" value="false" class="btn btn-danger" data-needs-reason>Failed</button>
+                            </form>
+                        }
+                        else { <span>Start the trip first</span> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+    }
+
+    <partial name="_Map" />
+    <script>
+    (async () => {
+        const map = await new MediRouteMap('map').init();
+        const stops = @Json.Serialize(Model.Stops);
+        const route = @Json.Serialize(Model.Route);
+        if (route.length > 1) { map.setRoute('delivery', route, '#1a73e8'); map.fitTo(route); }
+        stops.forEach(s => map.setMarker('stop-' + s.sequence, s.lat, s.lon, String(s.sequence), 'pin-stop', 'Order #' + s.orderId));
+
+        // MAP-06: once the trip has started the server moves the rider along the tour; the planned route above stays drawn
+        const live = document.getElementById('liveEta');
+        map.trackVehicles('/api/vehicles/mine', {
+            drawRoutes: false,
+            onFeed: feed => {
+                const v = (feed.vehicles || [])[0];
+                if (!live) return;
+                if (!v) { live.hidden = true; return; }
+                live.hidden = false;
+                live.textContent = v.finished ? 'You are back at the warehouse.'
+                    : 'On the road: about ' + Math.max(1, Math.round(v.etaSeconds / 60 / (feed.simulationSpeed || 1))) + ' min of driving left at the current speed.';
+            }
+        });
+    })();
+    </script>
+}

@@ -1,0 +1,36 @@
+@model RecallViewModel
+@{
+    ViewData["Title"] = "Batch recall";
+}
+<h1>Batch recall</h1>
+<div class="panel">
+    <form method="get" class="row">
+        <label>Batch number
+            <input name="batchNo" value="@Model.BatchNo" maxlength="32" required pattern="[A-Za-z0-9][A-Za-z0-9_/\-]{2,31}" title="3 to 32 characters: letters, digits, hyphen, underscore or slash" />
+        </label>
+        <button type="submit" class="btn btn-primary">Find affected orders</button>
+    </form>
+    @if (Model.Error is not null) { <div class="form-error" role="alert">@Model.Error</div> }
+</div>
+
+@if (Model.Rows is not null)
+{
+    @if (Model.Rows.Count == 0)
+    {
+        <p>No orders received batch <strong>@Model.BatchNo</strong> (or the batch number does not exist).</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+        <table>
+            <thead><tr><th>Order</th><th>Customer</th><th>Quantity</th><th>Delivery status</th><th>Stock returned</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr><td>#@r.OrderId</td><td>@r.CustomerName</td><td>@r.Quantity</td><td>@r.OrderStatus</td><td>@(r.Released ? "Yes (released)" : "No")</td></tr>
+            }
+            </tbody>
+        </table>
+        </div>
+    }
+}

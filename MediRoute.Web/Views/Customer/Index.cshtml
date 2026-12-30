@@ -1,0 +1,84 @@
+@model CatalogViewModel
+@{
+    ViewData["Title"] = "Order medicine";
+}
+<h1>Order medicine</h1>
+
+<form method="get" class="row">
+    <label>Search <input type="search" name="q" value="@Model.Query" placeholder="e.g. para" list="medSuggest" autocomplete="off" /></label>
+    <datalist id="medSuggest"></datalist>
+    <label>Sort by
+        <select name="sort">
+            <option value="name" selected="@(Model.Sort == "name")">Name</option>
+            <option value="price" selected="@(Model.Sort == "price")">Price</option>
+            <option value="expiry" selected="@(Model.Sort == "expiry")">Expiry</option>
+            <option value="stock" selected="@(Model.Sort == "stock")">Stock</option>
+        </select>
+    </label>
+    <button type="submit" class="btn">Search</button>
+</form>
+
+<p class="hint">Up to @Rules.MaxQuantityPerItem of one medicine and @Rules.MaxItemsPerOrder different medicines per order.</p>
+<form method="post" asp-action="PlaceOrder" id="orderForm" data-once>
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>Medicine</th><th>Category</th><th>Price</th><th>In stock</th><th>Next expiry</th><th>Quantity</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr>
+                <td>@row.Name</td>
+                <td>@row.Category</td>
+                <td>@row.Price.ToString("0.00")</td>
+                <td>@row.Stock</td>
+                <td>@(row.NextExpiry?.ToString("yyyy-MM-dd") ?? "-")</td>
+                <td><input class="qty" type="number" min="0" max="@Math.Min(row.Stock, Rules.MaxQuantityPerItem)" value="0" inputmode="numeric" data-digits name="qty[@(row.MedicineId)]" aria-label="Quantity of @row.Name" disabled="@(row.Stock == 0)" /></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+    @if (!Model.Rows.Any()) { <p>No medicines match your search.</p> }
+
+    <h2>Delivery location</h2>
+    <p class="lead">Tap where the medicine should be delivered.</p>
+    <partial name="_Map" />
+    <p id="picked" class="status">No location selected yet.</p>
+    <input type="hidden" name="deliveryNodeId" id="deliveryNodeId" />
+
+    <label><input type="checkbox" name="urgent" value="true" /> Urgent (served first)</label>
+    <p><button type="submit" class="big-button">Place order</button></p>
+</form>
+
+<script>
+(() => {   // INV-02: autocomplete from the trie
+    const input = document.querySelector('input[name=q]');
+    const list = document.getElementById('medSuggest');
+    let timer = null;
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+            if (!input.value.trim()) { list.innerHTML = ''; return; }
+            try {
+                const names = await (await fetch('/Customer/Suggest?q=' + encodeURIComponent(input.value))).json();
+                list.innerHTML = '';
+                names.forEach(n => { const o = document.createElement('option'); o.value = n; list.appendChild(o); });
+            } catch (e) { /* suggestions are optional */ }
+        }, 150);
+    });
+})();
+(async () => {
+    const map = await new MediRouteMap('map', { selectable: true }).init();
+    const picked = document.getElementById('picked');
+    const nodeInput = document.getElementById('deliveryNodeId');
+    map.onSelect = node => {
+        nodeInput.value = node.id;
+        picked.textContent = 'Delivery to node ' + node.id + (node.name ? ' (' + node.name + ')' : '');
+    };
+    document.getElementById('orderForm').addEventListener('submit', e => {
+        if (!nodeInput.value) { e.preventDefault(); picked.textContent = 'Please tap a delivery location on the map first.'; return; }
+        const any = [...document.querySelectorAll('input.qty')].some(i => parseInt(i.value) > 0);
+        if (!any) { e.preventDefault(); picked.textContent = 'Choose a quantity for at least one medicine.'; }
+    });
+})();
+</script>

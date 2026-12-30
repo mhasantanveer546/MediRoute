@@ -1,0 +1,125 @@
+@{
+    ViewData["Title"] = "Emergency";
+}
+<h1>Report an emergency</h1>
+<p class="lead">1. Tap your location on the map. 2. Tap what is happening. No login needed.</p>
+<p class="hint">In a life-threatening emergency, call your local emergency number first (1122 in Punjab).</p>
+
+<partial name="_Map" />
+<p id="picked" class="status">No location selected yet.</p>
+
+<div class="presets">
+    <button class="big-button emergency" data-type="Cardiac" data-severity="3">Cardiac / Critical</button>
+    <button class="big-button emergency" data-type="Accident" data-severity="2">Accident / High</button>
+    <button class="big-button emergency" data-type="Other" data-severity="1">Other / Medium</button>
+</div>
+
+<section id="firstAid" class="first-aid" hidden aria-live="polite">
+    <h2 id="firstAidTitle">First aid while you wait</h2>
+    <ol id="firstAidSteps"></ol>
+    <p class="hint">This guide is general information, not a replacement for official emergency services or a trained responder. Source: first-aid guidance from the Red Cross (redcross.org) and the International Red Cross and Red Crescent first-aid guidelines.</p>
+</section>
+
+<div id="result" hidden>
+    <p id="resultText" class="status" role="status"></p>
+    <button id="cancelBtn" class="big-button" hidden>Cancel (false alarm) <span id="countdown"></span></button>
+</div>
+
+<script>
+(async () => {
+    const map = await new MediRouteMap('map', { selectable: true }).init();
+    const picked = document.getElementById('picked');
+    const result = document.getElementById('result');
+    const resultText = document.getElementById('resultText');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const countdown = document.getElementById('countdown');
+    const buttons = document.querySelectorAll('[data-type]');
+    let timer = null, incidentId = null;
+
+    map.onSelect = node => {
+        picked.textContent = 'Selected: ' + (node.name || 'nearest road point') + ' (node ' + node.id + ')';
+    };
+
+    // AID-01: static first-aid guide (general guidance, see the disclaimer on the page)
+    const aid = {
+        Cardiac: ['Cardiac emergency', [
+            'Stay with the person and keep them calm. Do not leave them alone.',
+            'If they are not responding and not breathing normally, start chest compressions: push hard and fast in the centre of the chest, about 100 to 120 times a minute.',
+            'If an automated defibrillator (AED) is nearby, ask someone to bring it and follow its spoken instructions.',
+            'If they are awake and it is safe, help them sit down and rest. Loosen tight clothing.',
+            'Do not give food or drink. Keep going until the ambulance arrives.']],
+        Accident: ['Accident or injury', [
+            'Make sure the area is safe for you first (traffic, fire, fallen wires).',
+            'Do not move the person unless they are in danger. Moving them can make a neck or back injury worse.',
+            'For bleeding, press firmly on the wound with a clean cloth and keep pressing.',
+            'Keep them warm and talk to them. Watch their breathing until help arrives.',
+            'Do not remove an object stuck in a wound. Support it in place.']],
+        Other: ['Medical emergency', [
+            'Stay calm and stay with the person. Tell them help is coming.',
+            'Help them into the most comfortable position. If they are drowsy or unconscious but breathing, lay them on their side.',
+            'Do not give food, drink or medicine unless a professional tells you to.',
+            'Note what happened, when it started, and any medicines or conditions the person has, to tell the ambulance crew.',
+            'If they stop breathing or stop responding, tell the dispatcher at once and start CPR if you are trained.']]
+    };
+    function showFirstAid(type) {
+        const g = aid[type] || aid.Other;
+        document.getElementById('firstAidTitle').textContent = 'First aid while you wait: ' + g[0];
+        const ol = document.getElementById('firstAidSteps');
+        ol.innerHTML = '';
+        g[1].forEach(step => { const li = document.createElement('li'); li.textContent = step; ol.appendChild(li); });
+        document.getElementById('firstAid').hidden = false;
+    }
+
+    const fmt = s => { const m = Math.floor(s / 60); return m > 0 ? m + ' min ' + Math.round(s % 60) + ' s' : Math.round(s) + ' s'; };
+
+    buttons.forEach(btn => btn.addEventListener('click', async () => {
+        if (!map.selected) { picked.textContent = 'Tap your location on the map first.'; return; }
+        buttons.forEach(b => b.disabled = true);
+        try {
+            const res = await fetch('/api/emergency', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nodeId: map.selected.id, type: btn.dataset.type, severity: parseInt(btn.dataset.severity) })
+            });
+            result.hidden = false;
+            if (res.status === 429) { resultText.textContent = 'Too many reports in a short time. Please wait a minute and try again.'; return; }
+            if (!res.ok) {
+                let msg = 'Something went wrong. Please try again.';
+                try { const err = await res.json(); if (err.error) msg = err.error; } catch (e) { /* keep default */ }
+                resultText.textContent = msg;
+                return;
+            }
+            const data = await res.json();
+            incidentId = data.incidentId;
+            if (data.status === 'Assigned') {
+                resultText.textContent = 'Incident #' + data.incidentId + ': ' + data.ambulanceName + ' is on the way. ETA ' + fmt(data.etaSeconds) + '.';
+                map.setRoute('ambulance', data.route, '#d93025');
+                map.fitTo(data.route);
+            } else {
+                resultText.textContent = 'Incident #' + data.incidentId + ': waiting for an ambulance to become free.';
+            }
+            // EMG-05: 15 second cancel window
+            let left = 15;
+            cancelBtn.hidden = false;
+            countdown.textContent = '(' + left + ')';
+            clearInterval(timer);
+            timer = setInterval(() => {
+                left--;
+                countdown.textContent = '(' + left + ')';
+                if (left <= 0) { clearInterval(timer); cancelBtn.hidden = true; }
+            }, 1000);
+            showFirstAid(btn.dataset.type);   // AID-01
+        } finally {
+            setTimeout(() => buttons.forEach(b => b.disabled = false), 1500);
+        }
+    }));
+
+    cancelBtn.addEventListener('click', async () => {
+        const res = await fetch('/api/emergency/' + incidentId + '/cancel', { method: 'POST' });
+        clearInterval(timer);
+        cancelBtn.hidden = true;
+        map.clearRoute('ambulance');
+        resultText.textContent = res.ok ? 'Incident #' + incidentId + ' cancelled.' : 'Could not cancel: the window has closed.';
+    });
+})();
+</script>

@@ -1,0 +1,40 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MediRoute.Engine", "MediRoute.Engine\MediRoute.Engine.csproj", "{B295675B-D582-488A-99AA-3C5B67767F61}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MediRoute.Services", "MediRoute.Services\MediRoute.Services.csproj", "{F9E2507A-AE3E-4B1D-BAF0-3C0A78095C4D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MediRoute.Web", "MediRoute.Web\MediRoute.Web.csproj", "{C393D46D-F071-4B37-9BE9-6B50F5555AC8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MediRoute.Tests", "MediRoute.Tests\MediRoute.Tests.csproj", "{25C8A719-979A-4BCA-B8EA-004140EE3F5A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B295675B-D582-488A-99AA-3C5B67767F61}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B295675B-D582-488A-99AA-3C5B67767F61}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B295675B-D582-488A-99AA-3C5B67767F61}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B295675B-D582-488A-99AA-3C5B67767F61}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F9E2507A-AE3E-4B1D-BAF0-3C0A78095C4D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F9E2507A-AE3E-4B1D-BAF0-3C0A78095C4D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F9E2507A-AE3E-4B1D-BAF0-3C0A78095C4D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F9E2507A-AE3E-4B1D-BAF0-3C0A78095C4D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C393D46D-F071-4B37-9BE9-6B50F5555AC8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C393D46D-F071-4B37-9BE9-6B50F5555AC8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C393D46D-F071-4B37-9BE9-6B50F5555AC8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C393D46D-F071-4B37-9BE9-6B50F5555AC8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{25C8A719-979A-4BCA-B8EA-004140EE3F5A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{25C8A719-979A-4BCA-B8EA-004140EE3F5A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{25C8A719-979A-4BCA-B8EA-004140EE3F5A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{25C8A719-979A-4BCA-B8EA-004140EE3F5A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

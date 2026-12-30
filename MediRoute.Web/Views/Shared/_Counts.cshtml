@@ -1,0 +1,10 @@
+@model DashboardCounts
+<div class="cards">
+    <div class="card"><div class="n">@Model.WaitingOrders</div><div class="l">Orders waiting</div></div>
+    <div class="card"><div class="n">@Model.ActiveOrders</div><div class="l">Active orders</div></div>
+    <div class="card"><div class="n">@Model.ActiveIncidents</div><div class="l">Open incidents</div></div>
+    <div class="card"><div class="n">@Model.WaitingIncidents</div><div class="l">Waiting for unit</div></div>
+    <div class="card"><div class="n">@Model.AvailableRiders</div><div class="l">Riders available</div></div>
+    <div class="card"><div class="n">@Model.AvailableAmbulances</div><div class="l">Ambulances available</div></div>
+    <div class="card"><div class="n">@Model.NearExpiryBatches</div><div class="l">Batches expiring in 30 days</div></div>
+</div>

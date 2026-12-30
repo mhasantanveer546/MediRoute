@@ -1,0 +1,59 @@
+@model DashboardCounts
+@{
+    ViewData["Title"] = "Dashboard";
+}
+<h1>Operations dashboard</h1>
+<partial name="_Counts" model="Model" />
+
+<h2>Activity during the last 7 days</h2>
+<p class="hint">Counts are based on recorded order and incident status-history events.</p>
+@{
+    var maxActivity = Math.Max(1, Model.WeeklyActivity.SelectMany(x => new[] { x.OrderEvents, x.IncidentEvents }).DefaultIfEmpty(0).Max());
+}
+<div class="activity-chart" role="img" aria-label="Daily order and incident status events for the last seven days">
+    @foreach (var day in Model.WeeklyActivity)
+    {
+        var orderWidth = Math.Round(day.OrderEvents * 100.0 / maxActivity);
+        var incidentWidth = Math.Round(day.IncidentEvents * 100.0 / maxActivity);
+        <div class="activity-row">
+            <div class="activity-date">@day.Date.ToString("ddd dd")</div>
+            <div class="activity-bars">
+                <div class="activity-bar orders" style="width:@orderWidth%" title="@day.OrderEvents order events"></div>
+                <div class="activity-bar incidents" style="width:@incidentWidth%" title="@day.IncidentEvents incident events"></div>
+            </div>
+            <div class="activity-values">@day.OrderEvents / @day.IncidentEvents</div>
+        </div>
+    }
+</div>
+<p class="hint"><span class="activity-key orders"></span> Order events &nbsp; <span class="activity-key incidents"></span> Incident events</p>
+
+<h2>Hospitals</h2>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Hospital</th><th>Free beds</th></tr></thead>
+    <tbody>
+    @foreach (var h in Model.Hospitals) { <tr><td>@h.Name</td><td>@h.BedsFree / @h.BedsTotal</td></tr> }
+    </tbody>
+</table>
+</div>
+
+<h2>Fleet</h2>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var f in Model.Fleet) { <tr><td>@f.Name</td><td>@f.Kind</td><td>@f.Status</td></tr> }
+    </tbody>
+</table>
+</div>
+
+<partial name="_Map" />
+<script>(async () => { const map = await new MediRouteMap('map').init(); map.trackVehicles('/api/vehicles'); })();</script>
+
+<h2>Demo data</h2>
+<p>Puts orders, incidents, stock, fleet, hospital beds and road state back to the seeded starting state (user accounts are kept). Use it before every rehearsal.</p>
+<form method="post" asp-action="ResetDemo" class="row" data-once>
+    <label>Type <strong>RESET</strong> to confirm <input type="text" name="confirm" autocomplete="off" required /></label>
+    <button type="submit" class="btn danger">Reset demo data</button>
+</form>
+

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="MediRoute: emergency response and medicine delivery on one routing platform." />
+    <title>@ViewData["Title"] - MediRoute</title>
+    <link rel="stylesheet" href="~/lib/maplibre/maplibre-gl.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+    <script src="~/lib/maplibre/maplibre-gl.js"></script>
+    <script src="~/lib/pmtiles/pmtiles.js"></script>
+    <script src="~/js/map.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a class="brand" href="/" aria-label="MediRoute home">
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                    <rect width="32" height="32" rx="8" fill="#0b63c5" />
+                    <path d="M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z" fill="#fff" />
+                </svg>
+                <span>MediRoute</span>
+            </a>
+            <nav class="nav" aria-label="Main">
+                @if (User.IsInRole("Customer")) { <a href="/Customer">Order medicine</a> <a href="/Customer/Orders">My orders</a> }
+                @if (User.IsInRole("Rider")) { <a href="/Rider">Deliveries</a> }
+                @if (User.IsInRole("Dispatcher") || User.IsInRole("Admin")) { <a href="/Dispatcher">Dispatcher</a> }
+                @if (User.IsInRole("Admin"))
+                {
+                    <a href="/Admin">Dashboard</a>
+                    <a href="/Admin/Medicines">Medicines</a>
+                    <a href="/Admin/Batches">Batches</a>
+                    <a href="/Admin/Recall">Recall</a>
+                    <a href="/Admin/Roads">Roads</a>
+                    <a href="/Admin/Benchmarks">Benchmarks</a>
+                    <a href="/Admin/Audit">Audit log</a>
+                }
+                <a class="nav-emergency" href="/Emergency">Emergency</a>
+            </nav>
+            <div class="auth">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+                    var userName = User.Identity?.Name;
+                    <span class="who">@userName (@role)</span>
+                    <form method="post" asp-controller="Account" asp-action="Logout" class="inline">
+                        <button type="submit" class="link">Log out</button>
+                    </form>
+                }
+                else
+                {
+                    <a href="/Account/Login">Log in</a>
+                    <a class="btn btn-primary" href="/Account/Register">Register</a>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        @if (TempData["Error"] is string error) { <div class="flash err" role="alert">@error</div> }
+        @if (TempData["Success"] is string ok) { <div class="flash ok" role="status">@ok</div> }
+        @if (TempData["Warning"] is string warn) { <div class="flash warn" role="alert">&#9888; @warn</div> }
+        @RenderBody()
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <div>
+                <strong>MediRoute</strong><br />
+                Emergency response and medicine delivery on one routing platform.
+            </div>
+            <div>
+                <strong>Safety</strong><br />
+                Academic prototype. It is not a replacement for official emergency services. In a real emergency, call your local emergency number first (1122 in Punjab).
+            </div>
+            <div>
+                <strong>Credits</strong><br />
+                Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Map tiles by Protomaps.
+            </div>
+        </div>
+    </footer>
+
+    <script src="~/js/forms.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,56 @@
+@model MedicinesViewModel
+@{
+    ViewData["Title"] = "Medicines";
+}
+<h1>Medicines</h1>
+
+<div class="panel">
+    <h2 style="margin-top:0">@(Model.Form.Id == 0 ? "Add a medicine" : "Edit medicine #" + Model.Form.Id)</h2>
+    <form method="post" asp-action="SaveMedicine" data-once>
+        <div asp-validation-summary="ModelOnly" class="form-error"></div>
+        <input type="hidden" asp-for="Form.Id" />
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Form.Name">Name</label>
+                <input asp-for="Form.Name" maxlength="100" />
+                <span asp-validation-for="Form.Name" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Category">Category</label>
+                <input asp-for="Form.Category" maxlength="50" />
+                <span asp-validation-for="Form.Category" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Price">Price</label>
+                <input asp-for="Form.Price" type="number" step="0.01" min="0.01" max="100000" inputmode="decimal" />
+                <span asp-validation-for="Form.Price" class="field-error"></span>
+            </div>
+        </div>
+        <p>
+            <button type="submit" class="btn btn-primary">Save</button>
+            @if (Model.Form.Id != 0) { <a class="btn" href="/Admin/Medicines">Cancel</a> }
+        </p>
+    </form>
+</div>
+
+<div class="table-wrap">
+<table>
+    <thead><tr><th>#</th><th>Name</th><th>Category</th><th>Price</th><th>In stock</th><th>Next expiry</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr>
+            <td>@r.MedicineId</td><td>@r.Name</td><td>@r.Category</td><td>@r.Price.ToString("0.00")</td><td>@r.Stock</td>
+            <td>@(r.NextExpiry?.ToString("yyyy-MM-dd") ?? "-")</td>
+            <td>
+                <a class="btn" href="/Admin/Medicines?edit=@r.MedicineId">Edit</a>
+                <form method="post" asp-action="DeleteMedicine" asp-route-id="@r.MedicineId" class="inline" onsubmit="return confirm('Delete this medicine and its batches?');">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+@section Scripts { <partial name="_ValidationScripts" /> }

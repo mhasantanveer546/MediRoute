@@ -1,0 +1,36 @@
+@model IReadOnlyList<MediRoute.Services.Data.AuditEntry>
+@{
+    ViewData["Title"] = "Audit log";
+    var search = ViewData["Search"] as string;
+}
+<h1>Audit log</h1>
+<p class="lead">Recent administrative and operational actions. The newest 200 matching entries are shown.</p>
+<form method="get" asp-action="Audit" class="row">
+    <label for="q">Search user, action or target</label>
+    <input id="q" name="q" value="@search" maxlength="100" />
+    <button type="submit" class="btn primary">Search</button>
+    @if (!string.IsNullOrEmpty(search)) { <a class="btn" href="/Admin/Audit">Clear</a> }
+</form>
+@if (Model.Count == 0)
+{
+    <p class="empty">No audit entries match this search.</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Date / time</th><th>User</th><th>Action</th><th>Target</th></tr></thead>
+            <tbody>
+            @foreach (var entry in Model)
+            {
+                <tr>
+                    <td>@entry.At.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@entry.UserName</td>
+                    <td>@entry.Action</td>
+                    <td>@entry.Target</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

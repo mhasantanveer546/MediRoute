@@ -1,0 +1,133 @@
+@model DispatcherViewModel
+@{
+    ViewData["Title"] = "Dispatcher";
+}
+<h1>Dispatcher</h1>
+<p class="lead">Refreshes by itself every 10 seconds.</p>
+
+<partial name="_Counts" model="Model.Counts" />
+
+<h2>Incident queue</h2>
+@if (Model.Incidents.Count == 0)
+{
+    <p>No open incidents.</p>
+}
+else
+{
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>#</th><th>Type</th><th>Severity</th><th>Status</th><th>Ambulance</th><th>Hospital</th><th>ETA</th><th>Since</th><th>Actions</th></tr></thead>
+        <tbody>
+        @foreach (var i in Model.Incidents)
+        {
+            <tr>
+                <td>@i.Id</td>
+                <td>@i.Type</td>
+                <td><span class="badge @(i.Severity == 3 ? "urgent" : "")">@(i.Severity == 3 ? "Critical" : i.Severity == 2 ? "High" : "Medium")</span></td>
+                <td>@(i.Status == IncidentStatus.Reported ? "Waiting for unit" : i.Status.ToString())</td>
+                <td>@(i.AmbulanceName ?? "-")</td>
+                <td>@(i.HospitalName ?? "-")</td>
+                <td>@(i.EtaSeconds is double eta ? Math.Round(eta / 60, 1) + " min" : "-")</td>
+                <td>@i.CreatedAt.ToString("HH:mm:ss")</td>
+                <td>
+                    @if (i.Status == IncidentStatus.Reported)
+                    {
+                        <form method="post" asp-action="AssignAmbulance" asp-route-id="@i.Id" class="inline">
+                            <button type="submit" class="btn">Assign ambulance</button>
+                        </form>
+                    }
+                    @foreach (var next in Transitions.NextIncident(i.Status).Where(n => n != IncidentStatus.Assigned))
+                    {
+                        <form method="post" asp-action="Advance" asp-route-id="@i.Id" asp-route-next="@next" class="inline">
+                            <button type="submit" class="btn @(next == IncidentStatus.Closed ? "danger" : "primary")">@next</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+}
+
+<h2>Delivery orders</h2>
+<form method="post" asp-action="Dispatch">
+    <button type="submit" class="btn primary">Dispatch waiting orders to a rider</button>
+</form>
+@if (Model.Orders.Count > 0)
+{
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>#</th><th>Customer</th><th>Items</th><th>Priority</th><th>Status</th><th>Rider</th></tr></thead>
+        <tbody>
+        @foreach (var o in Model.Orders)
+        {
+            <tr>
+                <td>@o.Id</td><td>@o.CustomerName</td><td>@o.Items</td>
+                <td><span class="badge @(o.Priority == OrderPriority.Urgent ? "urgent" : "")">@o.Priority</span></td>
+                <td>@o.Status</td><td>@(o.RiderName ?? "-")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+}
+
+<h2>Fleet</h2>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var f in Model.Counts.Fleet) { <tr><td>@f.Name</td><td>@f.Kind</td><td>@f.Status</td></tr> }
+    </tbody>
+</table>
+</div>
+
+<h2>Hospitals</h2>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Hospital</th><th>Free beds</th></tr></thead>
+    <tbody>
+    @foreach (var h in Model.Counts.Hospitals) { <tr><td>@h.Name</td><td>@h.BedsFree / @h.BedsTotal</td></tr> }
+    </tbody>
+</table>
+</div>
+
+<h2>Map</h2>
+<div class="sim-speed" role="group" aria-label="Simulation speed">
+    <span>Simulation speed:</span>
+    <button type="button" class="btn" data-speed="1" aria-pressed="false">1x</button>
+    <button type="button" class="btn" data-speed="5" aria-pressed="false">5x</button>
+    <button type="button" class="btn" data-speed="10" aria-pressed="false">10x</button>
+    <span id="speedNote" class="hint"></span>
+</div>
+<div class="legend">
+    <span><span class="swatch blocked"></span>Blocked road</span>
+    <span><span class="swatch congested"></span>Congested road (x3)</span>
+    <span><strong>AMB</strong> ambulance, <strong>R</strong> rider</span>
+</div>
+<partial name="_Map" />
+<script>
+(async () => {
+    const map = await new MediRouteMap('map').init();
+    const incidents = @Json.Serialize(Model.Incidents);
+    incidents.forEach(i => map.setMarker('inc-' + i.id, i.lat, i.lon, '!', 'pin-inc', 'Incident #' + i.id + ' ' + i.type));
+
+    // MAP-06: vehicles move on the server's simulation clock; the map animates between polls
+    map.trackVehicles('/api/vehicles', { intervalMs: 3000 });
+
+    const buttons = document.querySelectorAll('[data-speed]');
+    const note = document.getElementById('speedNote');
+    const show = speed => buttons.forEach(b => b.setAttribute('aria-pressed', String(parseFloat(b.dataset.speed) === speed)));
+    try { show((await (await fetch('/api/simulation')).json()).speed); } catch (e) { /* ignore */ }
+    buttons.forEach(b => b.addEventListener('click', async () => {
+        const res = await fetch('/api/simulation/speed', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ speed: parseFloat(b.dataset.speed) })
+        });
+        if (res.ok) { show((await res.json()).speed); note.textContent = 'Applies to every vehicle on every screen.'; }
+        else note.textContent = 'Could not change the speed.';
+    }));
+    setTimeout(() => location.reload(), 10000);
+})();
+</script>

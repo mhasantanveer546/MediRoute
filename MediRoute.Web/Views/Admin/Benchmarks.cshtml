@@ -1,0 +1,115 @@
+@model BenchmarksViewModel
+@using MediRoute.Engine.Benchmarks
+@{
+    ViewData["Title"] = "Benchmarks";
+    var r = Model.Report;
+    string Ms(double v) => v < 10 ? v.ToString("0.00") : v.ToString("0");
+    string Km(double meters) => (meters / 1000).ToString("0.00");
+    string Min(double seconds) => (seconds / 60).ToString("0.0");
+}
+<h1>Benchmarks and impact</h1>
+<p class="lead">Every optimisation is compared with a plain baseline on this map. Each comparison also checks its answers against an exact reference, so a wrong algorithm shows up as a failed check, not just a slow one.</p>
+
+<form method="post" asp-action="RunBenchmarks" class="row" data-once>
+    <label>Random seed <input type="number" name="seed" value="@(r?.Seed ?? 42)" min="0" max="1000000" inputmode="numeric" /></label>
+    <button type="submit" class="btn primary" disabled="@Model.Running">@(r is null ? "Run benchmarks" : "Run again")</button>
+    <span class="hint">Takes 10 to 30 seconds on a map of this size. The same seed gives the same scenarios.</span>
+</form>
+
+@if (Model.Running) { <p class="status">A run is in progress. Reload this page in a few seconds.</p> }
+
+@if (r is null)
+{
+    <p>No benchmark has been run yet.</p>
+}
+else
+{
+    <p class="status">Map: @r.Nodes.ToString("N0") nodes, @r.Edges.ToString("N0") edges. Seed @r.Seed. Run at @r.GeneratedUtc.ToString("yyyy-MM-dd HH:mm") UTC in @r.TotalSeconds.ToString("0.0") s.</p>
+
+    <h2>(a) Shortest path: Dijkstra and A*</h2>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th>Algorithm</th><th class="num">Nodes explored (average)</th><th class="num">Total time for @r.Routes.Pairs routes (ms)</th></tr></thead>
+        <tbody>
+            <tr><td>Dijkstra (own, min-heap)</td><td class="num">@r.Routes.DijkstraAvgNodes.ToString("N0")</td><td class="num">@Ms(r.Routes.DijkstraTotalMs)</td></tr>
+            <tr><td>A* (own, Euclidean heuristic)</td><td class="num">@r.Routes.AStarAvgNodes.ToString("N0")</td><td class="num">@Ms(r.Routes.AStarTotalMs)</td></tr>
+        </tbody>
+    </table></div>
+    <p>Check: A* and Dijkstra give the same cost on every pair <span class="verdict @(r.Routes.CostMismatches == 0 ? "pass" : "fail")">@(r.Routes.CostMismatches == 0 ? "passed" : r.Routes.CostMismatches + " mismatches")</span></p>
+
+    <h2>(b) Nearest hospital by road</h2>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th>Method</th><th class="num">Total time for @r.Nearest.Queries queries (ms)</th></tr></thead>
+        <tbody>
+            <tr><td>KD-tree candidates with the stopping rule (checked @r.Nearest.KdTreeAvgCandidates.ToString("0.0") of @r.Nearest.Candidates hospitals on average)</td><td class="num">@Ms(r.Nearest.KdTreeTotalMs)</td></tr>
+            <tr><td>One exhaustive multi-target Dijkstra</td><td class="num">@Ms(r.Nearest.ExhaustiveTotalMs)</td></tr>
+            <tr><td>Brute force (a road search to every hospital)</td><td class="num">@Ms(r.Nearest.BruteForceTotalMs)</td></tr>
+        </tbody>
+    </table></div>
+    <p>Check: all three find the same distance <span class="verdict @(r.Nearest.Mismatches == 0 ? "pass" : "fail")">@(r.Nearest.Mismatches == 0 ? "passed" : r.Nearest.Mismatches + " mismatches")</span></p>
+
+    <h3>KD-tree against a linear scan on synthetic points</h3>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th class="num">Points</th><th class="num">Build (ms)</th><th class="num">KD-tree, @r.SpatialScale.FirstOrDefault()?.Queries queries (ms)</th><th class="num">Linear scan (ms)</th><th>Same answers</th></tr></thead>
+        <tbody>
+        @foreach (var s in r.SpatialScale)
+        {
+            <tr><td class="num">@s.Points.ToString("N0")</td><td class="num">@Ms(s.BuildMs)</td><td class="num">@Ms(s.KdTreeQueryMs)</td><td class="num">@Ms(s.LinearScanQueryMs)</td>
+                <td><span class="verdict @(s.Mismatches == 0 ? "pass" : "fail")">@(s.Mismatches == 0 ? "yes" : s.Mismatches + " differ")</span></td></tr>
+        }
+        </tbody>
+    </table></div>
+
+    <h2>(c) Delivery tours (@r.Tours.Instances random batches of @r.Tours.Stops stops)</h2>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th>Strategy</th><th class="num">Average tour length (km)</th><th class="num">Average time (ms)</th></tr></thead>
+        <tbody>
+        @foreach (var t in r.Tours.Strategies)
+        {
+            <tr><td>@t.Strategy</td><td class="num">@Km(t.AvgLengthMeters)</td><td class="num">@Ms(t.AvgMs)</td></tr>
+        }
+        </tbody>
+    </table></div>
+    <p>Check: 2-opt is never longer than nearest neighbour, and Held-Karp is never longer than 2-opt <span class="verdict @(r.Tours.RuleViolations == 0 ? "pass" : "fail")">@(r.Tours.RuleViolations == 0 ? "passed" : r.Tours.RuleViolations + " violations")</span></p>
+
+    <h2>(d) Sorting random integers</h2>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th class="num">Items</th><th class="num">Merge sort (ms)</th><th class="num">Quick sort (ms)</th><th class="num">Built-in (ms)</th><th>Correct</th></tr></thead>
+        <tbody>
+        @foreach (var s in r.Sorts)
+        {
+            <tr><td class="num">@s.Size.ToString("N0")</td><td class="num">@Ms(s.MergeMs)</td><td class="num">@Ms(s.QuickMs)</td><td class="num">@Ms(s.BuiltInMs)</td>
+                <td><span class="verdict @(s.MergeCorrect && s.QuickCorrect ? "pass" : "fail")">@(s.MergeCorrect && s.QuickCorrect ? "yes" : "no")</span></td></tr>
+        }
+        </tbody>
+    </table></div>
+
+    <h2>(e) Impact on @r.Ambulance.Scenarios seeded scenarios</h2>
+    <h3>Ambulance choice: nearest by road against the first free unit in the list</h3>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th>Measure</th><th class="num">Mean</th><th class="num">Median</th><th class="num">90th percentile</th><th class="num">Worst</th></tr></thead>
+        <tbody>
+            <tr><td>ETA, nearest ambulance (min)</td><td class="num">@Min(r.Ambulance.NearestEtaSeconds.Mean)</td><td class="num">@Min(r.Ambulance.NearestEtaSeconds.Median)</td><td class="num">@Min(r.Ambulance.NearestEtaSeconds.P90)</td><td class="num">@Min(r.Ambulance.NearestEtaSeconds.Max)</td></tr>
+            <tr><td>ETA, first available (min)</td><td class="num">@Min(r.Ambulance.FirstAvailableEtaSeconds.Mean)</td><td class="num">@Min(r.Ambulance.FirstAvailableEtaSeconds.Median)</td><td class="num">@Min(r.Ambulance.FirstAvailableEtaSeconds.P90)</td><td class="num">@Min(r.Ambulance.FirstAvailableEtaSeconds.Max)</td></tr>
+            <tr><td>Route length, nearest (km)</td><td class="num">@Km(r.Ambulance.NearestRouteMeters.Mean)</td><td class="num">@Km(r.Ambulance.NearestRouteMeters.Median)</td><td class="num">@Km(r.Ambulance.NearestRouteMeters.P90)</td><td class="num">@Km(r.Ambulance.NearestRouteMeters.Max)</td></tr>
+            <tr><td>Route length, first available (km)</td><td class="num">@Km(r.Ambulance.FirstAvailableRouteMeters.Mean)</td><td class="num">@Km(r.Ambulance.FirstAvailableRouteMeters.Median)</td><td class="num">@Km(r.Ambulance.FirstAvailableRouteMeters.P90)</td><td class="num">@Km(r.Ambulance.FirstAvailableRouteMeters.Max)</td></tr>
+        </tbody>
+    </table></div>
+    <p>Check: the nearest ambulance was never worse than the first available in any scenario <span class="verdict @(r.Ambulance.ScenariosNearestWorse == 0 ? "pass" : "fail")">@(r.Ambulance.ScenariosNearestWorse == 0 ? "passed" : r.Ambulance.ScenariosNearestWorse + " scenarios")</span></p>
+
+    <h3>Delivery batches of @r.Delivery.Stops stops: optimised tour against arrival order (@r.Delivery.Scenarios scenarios)</h3>
+    <div class="table-wrap"><table class="bench-table">
+        <thead><tr><th>Measure</th><th class="num">Mean</th><th class="num">Median</th><th class="num">90th percentile</th><th class="num">Worst</th></tr></thead>
+        <tbody>
+            <tr><td>Tour length, arrival order (km)</td><td class="num">@Km(r.Delivery.ArrivalOrderMeters.Mean)</td><td class="num">@Km(r.Delivery.ArrivalOrderMeters.Median)</td><td class="num">@Km(r.Delivery.ArrivalOrderMeters.P90)</td><td class="num">@Km(r.Delivery.ArrivalOrderMeters.Max)</td></tr>
+            <tr><td>Tour length, optimised (km)</td><td class="num">@Km(r.Delivery.OptimisedMeters.Mean)</td><td class="num">@Km(r.Delivery.OptimisedMeters.Median)</td><td class="num">@Km(r.Delivery.OptimisedMeters.P90)</td><td class="num">@Km(r.Delivery.OptimisedMeters.Max)</td></tr>
+            <tr><td>Driving time, arrival order (min)</td><td class="num">@Min(r.Delivery.ArrivalOrderEtaSeconds.Mean)</td><td class="num">@Min(r.Delivery.ArrivalOrderEtaSeconds.Median)</td><td class="num">@Min(r.Delivery.ArrivalOrderEtaSeconds.P90)</td><td class="num">@Min(r.Delivery.ArrivalOrderEtaSeconds.Max)</td></tr>
+            <tr><td>Driving time, optimised (min)</td><td class="num">@Min(r.Delivery.OptimisedEtaSeconds.Mean)</td><td class="num">@Min(r.Delivery.OptimisedEtaSeconds.Median)</td><td class="num">@Min(r.Delivery.OptimisedEtaSeconds.P90)</td><td class="num">@Min(r.Delivery.OptimisedEtaSeconds.Max)</td></tr>
+        </tbody>
+    </table></div>
+    @if (r.Delivery.ArrivalOrderMeters.Mean > 0)
+    {
+        <p>On average the optimised tour is @((1 - r.Delivery.OptimisedMeters.Mean / r.Delivery.ArrivalOrderMeters.Mean).ToString("P0")) shorter. It was longer in @r.Delivery.ScenariosOptimisedWorse scenario(s).</p>
+    }
+
+    @foreach (var n in r.Notes) { <p class="hint">@n</p> }
+}
