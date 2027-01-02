@@ -32,8 +32,8 @@ public sealed class AuditService(MediRouteDbContext db, ISimulationClock clock) 
         var query = db.AuditEntries.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(x => x.UserName.Contains(term) || x.Action.Contains(term) || x.Target.Contains(term));
+            var term = search.Trim().ToLower();   // lower both sides: Contains is case-sensitive in SQLite
+            query = query.Where(x => x.UserName.ToLower().Contains(term) || x.Action.ToLower().Contains(term) || x.Target.ToLower().Contains(term));
         }
         return await query.OrderByDescending(x => x.At).ThenByDescending(x => x.Id).Take(take).ToListAsync();
     }

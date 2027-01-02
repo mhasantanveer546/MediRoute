@@ -233,7 +233,7 @@ public class ServiceTests
         for (var i = 1; i < count; i++) await s.Emergency.ReportAsync(new EmergencyReport(h.Junction(5 + i), "Accident", 2));
         var waiting = await s.Emergency.ReportAsync(new EmergencyReport(h.Junction(20), "Other", 1));
         Assert.Null(waiting.AmbulanceId);
-        Assert.Equal(IncidentStatus.Reported.ToString(), waiting.Status);
+        Assert.Equal("Waiting for unit", waiting.Status);
 
         // EMG-05: cancelling the first incident frees its unit, and the waiting incident gets it automatically
         await s.Emergency.CancelAsync(first.IncidentId);
@@ -285,6 +285,36 @@ public class ServiceTests
         s.Db.ChangeTracker.Clear();
         Assert.NotNull((await s.Db.Incidents.FindAsync(id))!.HospitalId);
         Assert.All(await s.Db.Hospitals.ToListAsync(), x => Assert.True(x.BedsFree >= 0));   // beds never negative
+
+        // closing must not create a bed that was never taken
+        await s.Dispatch.AdvanceAsync(id, IncidentStatus.AtHospital);
+        await s.Dispatch.AdvanceAsync(id, IncidentStatus.Closed);
+        s.Db.ChangeTracker.Clear();
+        Assert.All(await s.Db.Hospitals.ToListAsync(), x => Assert.Equal(0, x.BedsFree));
+    }
+
+    [Fact]
+    public async Task AnUnreachableWaitingIncident_DoesNotBlockTheOnesBehindIt()
+    {
+        using var h = new ServiceHarness();
+        using var s = h.NewScope();
+        var units = await s.Db.Ambulances.CountAsync();
+        var busy = new List<int>();
+        for (var i = 0; i < units; i++)
+            busy.Add((await s.Emergency.ReportAsync(new EmergencyReport(h.Junction(5 + i), "Accident", 2))).IncidentId);
+
+        // a dead-end junction whose only road is then blocked
+        var graph = h.Engine.Graph;
+        var deadEnd = graph.Nodes.Where(n => n.Type == NodeType.Junction && graph.EdgesOf(n.Id).Count == 1).OrderBy(n => n.Id).Last().Id;
+        var blocked = await s.Emergency.ReportAsync(new EmergencyReport(deadEnd, "Cardiac", 3));
+        var behind = await s.Emergency.ReportAsync(new EmergencyReport(h.Junction(20), "Other", 1));
+        graph.SetEdgeStatus(graph.EdgesOf(deadEnd)[0].Id, EdgeStatus.Blocked);
+
+        await s.Emergency.CancelAsync(busy[0]);   // frees one unit
+        s.Db.ChangeTracker.Clear();
+
+        Assert.Equal(IncidentStatus.Reported, (await s.Db.Incidents.FindAsync(blocked.IncidentId))!.Status);
+        Assert.Equal(IncidentStatus.Assigned, (await s.Db.Incidents.FindAsync(behind.IncidentId))!.Status);
     }
 
     [Fact]

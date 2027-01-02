@@ -102,6 +102,7 @@ public class Incident
     public IncidentStatus Status { get; set; }
     public int? AmbulanceId { get; set; }
     public int? HospitalId { get; set; }
+    public bool BedTaken { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? CancelledAt { get; set; }
 }

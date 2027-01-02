@@ -124,7 +124,8 @@ public sealed class DispatchService(
                     if (hospital is not null)
                     {
                         inc.HospitalId = hospital.PoiId;
-                        hospital.BedsFree = Math.Max(0, hospital.BedsFree - 1);
+                        inc.BedTaken = hospital.BedsFree > 0;   // remember, so closing only returns a bed that was really taken
+                        if (inc.BedTaken) hospital.BedsFree--;
                         hospitalLeg = leg;
                         hospitalNode = hospital.PoiId;
                         if (fallback)
@@ -143,10 +144,11 @@ public sealed class DispatchService(
                     break;
 
                 case IncidentStatus.Closed:
-                    if (inc.HospitalId is int closedHospitalId && from is IncidentStatus.Transporting or IncidentStatus.AtHospital)
+                    if (inc.BedTaken && inc.HospitalId is int closedHospitalId)
                     {
                         var h = await db.Hospitals.FindAsync(closedHospitalId);
                         if (h is not null) h.BedsFree = Math.Min(h.BedsTotal, h.BedsFree + 1);
+                        inc.BedTaken = false;
                     }
                     if (amb is not null)
                     {
@@ -217,7 +219,11 @@ public sealed class DispatchService(
         var heap = new MinHeap<Incident>(QueueOrder.Instance);
         foreach (var w in waiting) heap.Push(w);
         while (heap.TryPop(out var next))
-            if (await TryAssignCoreAsync(next) is null) break;
+        {
+            // stop only when no unit is free; an unreachable incident must not block the ones behind it
+            if (!await db.Ambulances.AnyAsync(a => a.Status == AmbulanceStatus.Available)) break;
+            await TryAssignCoreAsync(next);
+        }
     }
 
     /// <summary>SPATIAL-03 + DISP-04: nearest hospital by road with free beds; if none has beds, the nearest overall (A-13).</summary>

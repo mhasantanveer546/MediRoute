@@ -34,7 +34,7 @@
     const cancelBtn = document.getElementById('cancelBtn');
     const countdown = document.getElementById('countdown');
     const buttons = document.querySelectorAll('[data-type]');
-    let timer = null, incidentId = null;
+    let timer = null, incidentId = null, cancelToken = null;
 
     map.onSelect = node => {
         picked.textContent = 'Selected: ' + (node.name || 'nearest road point') + ' (node ' + node.id + ')';
@@ -91,6 +91,7 @@
             }
             const data = await res.json();
             incidentId = data.incidentId;
+            cancelToken = data.cancelToken;
             if (data.status === 'Assigned') {
                 resultText.textContent = 'Incident #' + data.incidentId + ': ' + data.ambulanceName + ' is on the way. ETA ' + fmt(data.etaSeconds) + '.';
                 map.setRoute('ambulance', data.route, '#d93025');
@@ -115,7 +116,7 @@
     }));
 
     cancelBtn.addEventListener('click', async () => {
-        const res = await fetch('/api/emergency/' + incidentId + '/cancel', { method: 'POST' });
+        const res = await fetch('/api/emergency/' + incidentId + '/cancel', { method: 'POST', headers: { 'X-Cancel-Token': cancelToken } });
         clearInterval(timer);
         cancelBtn.hidden = true;
         map.clearRoute('ambulance');
